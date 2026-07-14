@@ -1,9 +1,55 @@
 {
-  "player": {
-    "x": 400,
-    "y": 300,
-    "color": "dodgerblue",
-    "radius": 30
-  },
-  "frame": 437
+  "mobs": {
+    "1": {
+      "name": "player",
+      "type": "player",
+      "position": {
+        "x": 508.89087296525986,
+        "y": 396.8807716974921
+      },
+      "appearance": {
+        "radius": 30,
+        "sides": 1,
+        "fill_color": "dodgerblue",
+        "fill_opacity": 0.7,
+        "border_color": "white",
+        "border_thickness": 2,
+        "border_opacity": 0.7
+      }
+    },
+    "2": {
+      "name": "beastA",
+      "type": "beast",
+      "position": {
+        "x": 100,
+        "y": 200
+      },
+      "appearance": {
+        "radius": 30,
+        "sides": 2,
+        "fill_color": "#999999",
+        "fill_opacity": 0.2,
+        "border_color": "white",
+        "border_thickness": 2,
+        "border_opacity": 0.2
+      }
+    },
+    "3": {
+      "name": "beastB",
+      "type": "beast",
+      "position": {
+        "x": 400,
+        "y": 300
+      },
+      "appearance": {
+        "radius": 30,
+        "sides": 3,
+        "fill_color": "#009900",
+        "fill_opacity": 0.5,
+        "border_color": "red",
+        "border_thickness": 2,
+        "border_opacity": 0.5
+      }
+    }
+  }
 }

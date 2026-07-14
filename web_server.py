@@ -49,6 +49,10 @@ class GameHTTPHandler(SimpleHTTPRequestHandler):
         """Add CORS headers to all responses"""
         self.send_header('Access-Control-Allow-Origin', '*')
         super().end_headers()
+    
+    def log_message(self, format, *args):
+        """Suppress HTTP server logs"""
+        pass
 
 def run_server(port=8000):
     """Start the HTTP server"""

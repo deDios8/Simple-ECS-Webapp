@@ -5,36 +5,29 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-let currentKey = null;
+let currentKeys = new Set();  // Track multiple keys being pressed
 let gameState = null;
 
 // ============================================
 // INPUT HANDLING
 // ============================================
 
-// Listen for WASD key presses
 document.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
     
-    // Only respond to WASD keys
-    if (['w', 'a', 's', 'd'].includes(key)) {
-        currentKey = key;
-        document.getElementById('lastKey').textContent = key.toUpperCase();
-        
-        // Write the key press to client_request.json
-        saveClientRequest(key);
-        
-        // Prevent default browser behavior (like scrolling)
-        event.preventDefault();
+    if (['w', 'a', 's', 'd'].includes(key)) {  // Only respond to WASD keys
+        currentKeys.add(key);  // Add key to active set
+        saveClientRequest(Array.from(currentKeys));  // Send array of active keys
+        event.preventDefault(); // Prevent default browser behavior (like scrolling)
     }
 });
 
-// Clear input when key is released
 document.addEventListener('keyup', (event) => {
     const key = event.key.toLowerCase();
-    if (['w', 'a', 's', 'd'].includes(key)) {
-        currentKey = null;
-        saveClientRequest(null);
+    if (['w', 'a', 's', 'd'].includes(key)) {  // Only respond to WASD keys
+        currentKeys.delete(key);  // Remove key from active set
+        saveClientRequest(Array.from(currentKeys));  // Send array of active keys
+        event.preventDefault(); // Prevent default browser behavior (like scrolling)
     }
 });
 
@@ -57,19 +50,11 @@ async function saveClientRequest(key) {
     }
 }
 
-// Read game state from session_state.json
 async function loadGameState() {
     try {
         const response = await fetch('session_state.json?t=' + Date.now());
         if (response.ok) {
             gameState = await response.json();
-            
-            // Update status display
-            if (gameState.player) {
-                document.getElementById('position').textContent = 
-                    `(${gameState.player.x.toFixed(0)}, ${gameState.player.y.toFixed(0)})`;
-            }
-            document.getElementById('frame').textContent = gameState.frame || 0;
         }
     } catch (error) {
         console.error('Error reading session_state.json:', error);
@@ -80,31 +65,48 @@ async function loadGameState() {
 // RENDERING
 // ============================================
 
+function drawRegularPolygon(x, y, radius, sides, fill_color, fill_opacity = .5, border_color = 'black', border_thickness = 0, border_opacity = 1) {
+  ctx.beginPath();
+  if (sides < 2) {
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+  } else {
+    for (let i = 0; i <= sides; i++) {
+        const angle = (i * 2 * Math.PI) / sides;
+        ctx.lineTo(x + radius * Math.cos(angle), y + radius * Math.sin(angle));
+    }
+  }
+  ctx.closePath();
+
+  ctx.fillStyle = fill_color;
+  ctx.globalAlpha = fill_opacity;
+  ctx.fill();
+
+  ctx.strokeStyle = border_color;
+  ctx.globalAlpha = border_opacity;
+  ctx.lineWidth = border_thickness;
+  if (border_thickness > 0) ctx.stroke();
+  ctx.globalAlpha = 1; // Reset alpha to default
+}
+
 function render() {
     // Clear the canvas
     ctx.fillStyle = '#7f8c8d';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     
-    // Draw the player if we have game state
-    if (gameState && gameState.player) {
-        const player = gameState.player;
-        
-        // Draw the circle
-        ctx.fillStyle = player.color;
-        ctx.beginPath();
-        ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
-        ctx.fill();
-        
-        // Draw a white outline
-        ctx.strokeStyle = 'white';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-    } else {
+    if (!gameState || !gameState.mobs) {
         // Show loading message
         ctx.fillStyle = 'white';
         ctx.font = '24px Arial';
         ctx.textAlign = 'center';
-        ctx.fillText('Waiting for game server...', canvas.width / 2, canvas.height / 2);
+        ctx.fillText('Waiting for player...', canvas.width / 2, canvas.height / 2);
+        return;
+    }
+    
+    for (const mob of Object.values(gameState.mobs)) {
+        drawRegularPolygon(mob.position.x, mob.position.y, 
+            mob.appearance.radius, mob.appearance.sides, 
+            mob.appearance.fill_color, mob.appearance.fill_opacity, 
+            mob.appearance.border_color, mob.appearance.border_thickness, mob.appearance.border_opacity);
     }
 }
 
@@ -112,13 +114,11 @@ function render() {
 // GAME LOOP
 // ============================================
 
-// Update and render at 60 FPS
 async function gameLoop() {
     await loadGameState();
     render();
     requestAnimationFrame(gameLoop);
 }
 
-// Start the game loop
 console.log('Game client started!');
 gameLoop();
