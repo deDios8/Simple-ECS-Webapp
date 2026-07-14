@@ -4,8 +4,8 @@
       "name": "player",
       "type": "player",
       "position": {
-        "x": 508.89087296525986,
-        "y": 396.8807716974921
+        "x": 259,
+        "y": 180
       },
       "appearance": {
         "radius": 30,
@@ -26,7 +26,7 @@
       },
       "appearance": {
         "radius": 30,
-        "sides": 2,
+        "sides": 5,
         "fill_color": "#999999",
         "fill_opacity": 0.2,
         "border_color": "white",

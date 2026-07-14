@@ -96,7 +96,7 @@ class MovementProcessor(esper.Processor):
                 # Move based on all active directions (allows diagonal movement)
                 if (('up' in vel.direction or 'down' in vel.direction) and 
                     ('left' in vel.direction or 'right' in vel.direction)):
-                    speed_temp = vel.speed / (2 ** 0.5)  # Adjust speed for diagonal movement
+                    speed_temp = int(vel.speed / (2 ** 0.5))  # Adjust speed for diagonal movement
                 if 'up' in vel.direction:
                     pos.y -= speed_temp  # Move up (y decreases)
                 if 'down' in vel.direction:
@@ -107,8 +107,8 @@ class MovementProcessor(esper.Processor):
                     pos.x += speed_temp  # Move right
                 
                 # Keep the circle on screen (800x600)
-                pos.x = max(50, min(750, pos.x))
-                pos.y = max(50, min(550, pos.y))
+                pos.x = int(max(50, min(750, pos.x)))
+                pos.y = int(max(50, min(550, pos.y)))
 
 
 # ============================================
