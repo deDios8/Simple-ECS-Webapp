@@ -5,6 +5,7 @@ Needed because Python's http.server doesn't support PUT by default
 
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 import json
+import sys
 
 class GameHTTPHandler(SimpleHTTPRequestHandler):
     """Custom handler that allows POST to update client_request.json"""
@@ -51,8 +52,12 @@ class GameHTTPHandler(SimpleHTTPRequestHandler):
         super().end_headers()
     
     def log_message(self, format, *args):
-        """Suppress HTTP server logs"""
-        pass
+        message = format % args
+        if not "GET" in args[0]:
+            sys.stderr.write("%s - - [%s] %s\n" %
+                            (self.address_string(),
+                            self.log_date_time_string(),
+                            message.translate(self._control_char_table)))
 
 def run_server(port=8000):
     """Start the HTTP server"""
