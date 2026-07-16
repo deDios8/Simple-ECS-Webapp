@@ -205,7 +205,7 @@ def write_state():
 # ============================================
 
 def main():
-    print("=== ECS Game Server Starting ===")
+    print("🎮 Starting game server thread...")
     
     init_client_request_file()
 
@@ -218,7 +218,7 @@ def main():
     movement_processor = MovementProcessor()
     esper.add_processor(movement_processor, priority=3)
     
-    print("Game loop running... Press Ctrl+C to stop")
+    print("✅ Game loop running... Press Ctrl+C to stop")
     
     try:
         while True:

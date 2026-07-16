@@ -63,10 +63,8 @@ def run_server(port=8000):
     """Start the HTTP server"""
     server_address = ('', port)
     httpd = HTTPServer(server_address, GameHTTPHandler)
-    print(f"=== Game HTTP Server Starting ===")
-    print(f"Serving on http://localhost:{port}")
-    print(f"Open your browser to http://localhost:{port}")
-    print("Press Ctrl+C to stop")
+    print(f"🌐 Starting web server thread...")
+    print(f"✅ Open your browser to http://localhost:{port}")
     httpd.serve_forever()
 
 if __name__ == '__main__':
