@@ -51,13 +51,14 @@ class GameHTTPHandler(SimpleHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Origin', '*')
         super().end_headers()
     
-    def log_message(self, format, *args):
-        message = format % args
-        if not "GET" in args[0]:
-            sys.stderr.write("%s - - [%s] %s\n" %
-                            (self.address_string(),
-                            self.log_date_time_string(),
-                            message.translate(self._control_char_table)))
+    # def log_message(self, format, *args):
+    #     """This overrides the super() logging to reduce CRUD log messages"""
+    #     message = format % args
+    #     if not "GET" in args[0]:
+    #         sys.stderr.write("%s - - [%s] %s\n" %
+    #                         (self.address_string(),
+    #                         self.log_date_time_string(),
+    #                         message.translate(self._control_char_table)))
 
 def run_server(port=8000):
     """Start the HTTP server"""

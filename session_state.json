@@ -4,8 +4,8 @@
       "name": "player",
       "type": "player",
       "position": {
-        "x": 259,
-        "y": 180
+        "x": 265,
+        "y": 372
       },
       "appearance": {
         "radius": 30,
@@ -21,8 +21,8 @@
       "name": "beastA",
       "type": "beast",
       "position": {
-        "x": 100,
-        "y": 200
+        "x": 664,
+        "y": 91
       },
       "appearance": {
         "radius": 30,
@@ -38,8 +38,8 @@
       "name": "beastB",
       "type": "beast",
       "position": {
-        "x": 400,
-        "y": 300
+        "x": 575,
+        "y": 219
       },
       "appearance": {
         "radius": 30,

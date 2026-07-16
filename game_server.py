@@ -2,6 +2,7 @@ import esper
 import json
 import time
 import os
+import random
 
 # ============================================
 # COMPONENTS (Data containers)
@@ -25,8 +26,10 @@ class Position:
 
 class Velocity:
     """Stores movement speed"""
-    def __init__(self, speed=5):
+    def __init__(self, speed=2, min_speed=1, max_speed=5):
         self.speed = speed
+        self.min_speed = min_speed
+        self.max_speed = max_speed
         self.direction = []
 
 class Appearance:
@@ -42,15 +45,52 @@ class Appearance:
 
 class Player:
     """Marker component to identify the player entity"""
-    def __init__(self, speed=5):
+    def __init__(self, up="w", down="s", left="a", right="d"):
         self.keymap = {
             "move": {
-                "w": "up",
-                "s": "down",
-                "a": "left",
-                "d": "right"
+                up: "up",
+                down: "down",
+                left: "left",
+                right: "right"
             },
         }
+
+class Behaviors:
+    """Behavior component to determine movement"""
+    def __init__(self):
+        self.current_behavior = "wander"
+        ## behavior changes is the percent chance of moving FROM the stated behavior TO the next behavior
+        ## chances should add to 100
+        self.behavior_changes = {
+            "wander": {
+                "wander": 93,
+                "approach": 5,
+                "flee": 2
+            },
+            "approach": {
+                "approach": 80,
+                "wander": 15,
+                "flee": 5
+            },
+            "flee": {
+                "flee": 85,
+                "wander": 13,
+                "approach": 2
+            }
+        }
+        self.behavior_specifics = {
+            "wander": {
+                "speed_change": -1,
+                "turning": 2
+            },
+            "approach": {
+                "speed_change": 2,
+            },
+            "flee": {
+                "speed_change": 2,
+            }
+        }
+
 
 # ============================================
 # PROCESSORS (Logic systems)
@@ -80,6 +120,85 @@ class InputProcessor(esper.Processor):
                 return client_data.get('key', [])
         except (FileNotFoundError, json.JSONDecodeError):
             return []
+
+
+class BehaviorProcessor(esper.Processor):
+    def __init__(self):
+        super().__init__()
+
+    def process(self, **kwargs):
+        for ent, (behaviors, mob_pos, mob_vel) in esper.get_components(Behaviors, Position, Velocity):
+            current_behavior = behaviors.current_behavior
+            behavior_choices = behaviors.behavior_changes.get(current_behavior, current_behavior)
+            choice_chance = random.randrange(1,100,1)
+
+            for behavior_candidate in list(behaviors.behavior_specifics.keys()):
+                candidate_percent = behavior_choices.get(behavior_candidate, 0)
+                if choice_chance < candidate_percent:
+                    behaviors.current_behavior = behavior_candidate
+                    break
+                else:
+                    choice_chance -= candidate_percent
+
+            behavior_specifics = behaviors.behavior_specifics[behaviors.current_behavior]
+            match behaviors.current_behavior:
+                case "wander":
+                    self.speed_change(mob_vel, behavior_specifics)
+                    dir_possible = [
+                        ["up"],
+                        ["right", "up"],
+                        ["right"],
+                        ["down", "right"],
+                        ["down"],
+                        ["down", "left"],
+                        ["left"],
+                        ["left", "up"]
+                    ]
+                    prev_dir_index = dir_possible.index(sorted(mob_vel.direction)) if mob_vel.direction else 0
+                    change_dir_index = random.randrange(-behavior_specifics["turning"],behavior_specifics["turning"],1)
+                    new_dir_index = max(min(prev_dir_index + change_dir_index,7),0)
+                    mob_vel.direction = dir_possible[new_dir_index].copy()
+                case "approach":
+                    self.speed_change(mob_vel, behavior_specifics)
+                    self.dir_relative_to_player(mob_pos, mob_vel, behaviors.current_behavior)
+                case "flee":
+                    self.speed_change(mob_vel, behavior_specifics)
+                    self.dir_relative_to_player(mob_pos, mob_vel, behaviors.current_behavior)
+                    
+    def speed_change(self, mob_vel, behavior_specifics):
+        mob_vel.speed += behavior_specifics["speed_change"]
+        mob_vel.speed = max(min(mob_vel.speed,mob_vel.max_speed),mob_vel.min_speed)
+
+    def dir_relative_to_player(self, mob_pos, mob_vel, approach_or_flee):
+        dist_from_nearest_player = float('inf')
+        closest_player_ent = 0
+        for ent, (_, pl_position) in esper.get_components(Player, Position):
+            dist_from_player = ((pl_position.x - mob_pos.x)**2+(pl_position.y - mob_pos.y)**2) ** 0.5
+            if dist_from_player < dist_from_nearest_player:
+                dist_from_nearest_player = dist_from_player
+                closest_player_ent = ent
+        pl_position = esper.try_component(closest_player_ent, Position)
+
+        if pl_position.y == mob_pos.y:
+            while "up" in mob_vel.direction: mob_vel.direction.remove("up")
+            while "down" in mob_vel.direction: mob_vel.direction.remove("down")
+        elif ((approach_or_flee == "approach" and pl_position.y > mob_pos.y) or
+            (approach_or_flee == "flee" and pl_position.y < mob_pos.y)):
+            if "down" not in mob_vel.direction: mob_vel.direction.append("down")
+            while "up" in mob_vel.direction: mob_vel.direction.remove("up")
+        else:
+            if "up" not in mob_vel.direction: mob_vel.direction.append("up")
+            while "down" in mob_vel.direction: mob_vel.direction.remove("down")
+        if pl_position.x == mob_pos.x:
+            while "left" in mob_vel.direction: mob_vel.direction.remove("left")
+            while "right" in mob_vel.direction: mob_vel.direction.remove("right")
+        elif ((approach_or_flee == "approach" and pl_position.x > mob_pos.x) or
+            (approach_or_flee == "flee" and pl_position.x < mob_pos.x)):
+            if "right" not in mob_vel.direction: mob_vel.direction.append("right")
+            while "left" in mob_vel.direction: mob_vel.direction.remove("left")
+        else:
+            if "left" not in mob_vel.direction: mob_vel.direction.append("left")
+            while "right" in mob_vel.direction: mob_vel.direction.remove("right")
 
 
 class MovementProcessor(esper.Processor):
@@ -112,7 +231,7 @@ class MovementProcessor(esper.Processor):
 
 
 # ============================================
-# MAIN GAME LOOP
+# I/O Helper Functions
 # ============================================
 
 def init_client_request_file():
@@ -157,11 +276,11 @@ def build_session_esper(session_data):
     mobs = session_data.get('mobs', {})
     for mob_key in mobs:
         mob_data = mobs[mob_key]
-        print(f"mob {mob_key} = {mob_data}")
+        # print(f"mob {mob_key} = {mob_data}")
         esper.create_entity(
             Name(mob_data.get('name', f'mob_{mob_key}')),
             Type(mob_data.get('type', 'generic_mob')),
-            Player() if mob_data.get('type').lower() == 'player' else None,
+            Player() if mob_data.get('type').lower() == 'player' else Behaviors(),
             Position(mob_data['position']['x'], mob_data['position']['y']),
             Velocity(mob_data.get('speed', 5)),
             Appearance(
@@ -213,10 +332,9 @@ def main():
         session_state = load_default_session()
     build_session_esper(session_state)
 
-    input_processor = InputProcessor()
-    esper.add_processor(input_processor, priority=5)
-    movement_processor = MovementProcessor()
-    esper.add_processor(movement_processor, priority=3)
+    esper.add_processor(InputProcessor(), priority=5)
+    esper.add_processor(BehaviorProcessor(), priority=5)
+    esper.add_processor(MovementProcessor(), priority=3)
     
     print("✅ Game loop running... Press Ctrl+C to stop")
     
