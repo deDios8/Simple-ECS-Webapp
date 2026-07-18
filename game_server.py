@@ -34,14 +34,15 @@ class Velocity:
 
 class Appearance:
     """Stores visual properties"""
-    def __init__(self, radius=30, sides=4, fill_color="blue", fill_opacity=0.5, border_color="white", border_thickness=2, border_opacity=0.5):
-        self.radius = radius
-        self.sides = sides
-        self.fill_color = fill_color
-        self.fill_opacity = fill_opacity
-        self.border_color = border_color
-        self.border_thickness = border_thickness
-        self.border_opacity = border_opacity
+    def __init__(self, radius=None, sides=None, fill_color=None, fill_opacity=None, 
+                 border_color=None, border_thickness=None, border_opacity=None):
+        self.radius = radius or 30
+        self.sides = sides or 4
+        self.fill_color = fill_color or "blue"
+        self.fill_opacity = fill_opacity or 0.5
+        self.border_color = border_color or "white"
+        self.border_thickness = border_thickness or 2
+        self.border_opacity = border_opacity or 0.5
 
 class Player:
     """Marker component to identify the player entity"""
@@ -57,11 +58,10 @@ class Player:
 
 class Behaviors:
     """Behavior component to determine movement"""
-    def __init__(self):
+    def __init__(self, behavior_changes=None, behavior_specifics=None):
         self.current_behavior = "wander"
-        ## behavior changes is the percent chance of moving FROM the stated behavior TO the next behavior
-        ## chances should add to 100
-        self.behavior_changes = {
+        ## behavior changes is the relative chance of moving FROM the stated behavior TO the next behavior
+        self.behavior_changes = behavior_changes or {
             "wander": {
                 "wander": 93,
                 "approach": 5,
@@ -78,16 +78,16 @@ class Behaviors:
                 "approach": 2
             }
         }
-        self.behavior_specifics = {
+        self.behavior_specifics = behavior_specifics or {
             "wander": {
                 "speed_change": -1,
                 "turning": 2
             },
             "approach": {
-                "speed_change": 2,
+                "speed_change": 1,
             },
             "flee": {
-                "speed_change": 2,
+                "speed_change": 1,
             }
         }
 
@@ -127,12 +127,13 @@ class BehaviorProcessor(esper.Processor):
         super().__init__()
 
     def process(self, **kwargs):
-        for ent, (behaviors, mob_pos, mob_vel) in esper.get_components(Behaviors, Position, Velocity):
+        for _, (behaviors, mob_pos, mob_vel) in esper.get_components(Behaviors, Position, Velocity):
             current_behavior = behaviors.current_behavior
             behavior_choices = behaviors.behavior_changes.get(current_behavior, current_behavior)
-            choice_chance = random.randrange(1,100,1)
+            behavior_choices_total_chance = sum(behavior_choices.values())
+            choice_chance = random.randrange(1,behavior_choices_total_chance,1)
 
-            for behavior_candidate in list(behaviors.behavior_specifics.keys()):
+            for behavior_candidate in behavior_choices.keys():
                 candidate_percent = behavior_choices.get(behavior_candidate, 0)
                 if choice_chance < candidate_percent:
                     behaviors.current_behavior = behavior_candidate
@@ -140,10 +141,10 @@ class BehaviorProcessor(esper.Processor):
                 else:
                     choice_chance -= candidate_percent
 
-            behavior_specifics = behaviors.behavior_specifics[behaviors.current_behavior]
+            current_behavior_specifics = behaviors.behavior_specifics[behaviors.current_behavior]
             match behaviors.current_behavior:
                 case "wander":
-                    self.speed_change(mob_vel, behavior_specifics)
+                    self.speed_change(mob_vel, current_behavior_specifics)
                     dir_possible = [
                         ["up"],
                         ["right", "up"],
@@ -155,14 +156,14 @@ class BehaviorProcessor(esper.Processor):
                         ["left", "up"]
                     ]
                     prev_dir_index = dir_possible.index(sorted(mob_vel.direction)) if mob_vel.direction else 0
-                    change_dir_index = random.randrange(-behavior_specifics["turning"],behavior_specifics["turning"],1)
+                    change_dir_index = random.randrange(-current_behavior_specifics["turning"],current_behavior_specifics["turning"],1)
                     new_dir_index = max(min(prev_dir_index + change_dir_index,7),0)
                     mob_vel.direction = dir_possible[new_dir_index].copy()
                 case "approach":
-                    self.speed_change(mob_vel, behavior_specifics)
+                    self.speed_change(mob_vel, current_behavior_specifics)
                     self.dir_relative_to_player(mob_pos, mob_vel, behaviors.current_behavior)
                 case "flee":
-                    self.speed_change(mob_vel, behavior_specifics)
+                    self.speed_change(mob_vel, current_behavior_specifics)
                     self.dir_relative_to_player(mob_pos, mob_vel, behaviors.current_behavior)
                     
     def speed_change(self, mob_vel, behavior_specifics):
@@ -209,7 +210,7 @@ class MovementProcessor(esper.Processor):
     
     def process(self, **kwargs):
         # Process all entities that have both Position and Velocity components
-        for ent, (pos, vel) in esper.get_components(Position, Velocity):
+        for _, (pos, vel) in esper.get_components(Position, Velocity):
             if vel.direction:
                 speed_temp = vel.speed
                 # Move based on all active directions (allows diagonal movement)
@@ -240,34 +241,20 @@ def init_client_request_file():
         with open('client_request.json', 'w') as f:
             json.dump({"key": []}, f)
 
-def load_previous_session():
-    if os.path.exists('session_state.json'):
+def load_previous_session(session_name='session_state'):
+    if os.path.exists(f'{session_name}.json'):
         try:
-            with open('session_state.json', 'r') as f:
+            with open(f'{session_name}.json', 'r') as f:
                 session_data = json.load(f)
                 return session_data
         except (json.JSONDecodeError, IOError):
             pass
 
-def load_default_session():
+def load_empty_session():
     session_data = {
         0: {
             "name": "player",
             "type": "player",
-            "position": {
-                "x": 400,
-                "y": 300,
-            },
-            "speed": 5,
-            "appearance": {
-                "radius": 30,
-                "sides": 4,
-                "fill_color": "dodgerblue",
-                "fill_opacity": 1,
-                "border_color": "white",
-                "border_thickness": 2,
-                "border_opacity": 0.5
-            },
         },
     }
     return session_data
@@ -275,29 +262,33 @@ def load_default_session():
 def build_session_esper(session_data):
     mobs = session_data.get('mobs', {})
     for mob_key in mobs:
-        mob_data = mobs[mob_key]
-        # print(f"mob {mob_key} = {mob_data}")
+        mob_data = mobs.get(mob_key)
+        mob_pos = mob_data.get('position', {})
+        mob_appear = mob_data.get('appearance', {})
+        mob_behave = mob_data.get('behaviors', {})
+        mob_behave_changes = mob_behave.get('behavior_changes', {})
+        mob_behave_specs = mob_behave.get('behavior_specifics', {})
         esper.create_entity(
             Name(mob_data.get('name', f'mob_{mob_key}')),
             Type(mob_data.get('type', 'generic_mob')),
-            Player() if mob_data.get('type').lower() == 'player' else Behaviors(),
-            Position(mob_data['position']['x'], mob_data['position']['y']),
+            Player() if mob_data.get('type').lower() == 'player' else 
+            Behaviors(mob_behave_changes,mob_behave_specs),
+            Position(mob_pos.get('x'), mob_pos.get('y')),
             Velocity(mob_data.get('speed', 5)),
             Appearance(
-                radius=mob_data['appearance'].get('radius', 30),
-                sides=mob_data['appearance'].get('sides', 4),
-                fill_color=mob_data['appearance'].get('fill_color', 'dodgerblue'),
-                fill_opacity=mob_data['appearance'].get('fill_opacity', 1),
-                border_color=mob_data['appearance'].get('border_color', 'white'),
-                border_thickness=mob_data['appearance'].get('border_thickness', 2),
-                border_opacity=mob_data['appearance'].get('border_opacity', 0.5)
+                radius=mob_appear.get('radius', None),
+                sides=mob_appear.get('sides', None),
+                fill_color=mob_appear.get('fill_color', None),
+                fill_opacity=mob_appear.get('fill_opacity', None),
+                border_color=mob_appear.get('border_color', None),
+                border_thickness=mob_appear.get('border_thickness', None),
+                border_opacity=mob_appear.get('border_opacity', None)
             )
         )
 
-def write_state():
+def write_state(session_name='session_state'):
     game_state = {"mobs": {}}
     for mob, (name, type, pos, appear) in esper.get_components(Name, Type, Position, Appearance):
-
         game_state["mobs"][mob] = {
             "name": name.name if name else f"mob_{mob}",
             "type": type.type,
@@ -315,8 +306,14 @@ def write_state():
                 "border_opacity": appear.border_opacity,
             }
         }
-    
-    with open('session_state.json', 'w') as file:
+
+    for mob, behaviors in esper.get_component(Behaviors):
+        game_state["mobs"][mob]["behaviors"] = {
+            "behavior_changes": behaviors.behavior_changes,
+            "behavior_specifics": behaviors.behavior_specifics,
+        }
+
+    with open(f'{session_name}.json', 'w') as file:
         json.dump(game_state, file, indent=2)
 
 # ============================================
@@ -329,7 +326,7 @@ def main():
     init_client_request_file()
 
     if not (session_state := load_previous_session()):
-        session_state = load_default_session()
+        session_state = load_empty_session()
     build_session_esper(session_state)
 
     esper.add_processor(InputProcessor(), priority=5)

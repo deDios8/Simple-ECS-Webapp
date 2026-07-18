@@ -1,1 +1,17 @@
 esper==3.0
+
+
+TODO:
+Player.keymap.move swap keys and values for easier session_state.json
+Improve default spawning performance
+Add behaviors to session_state.json objects
+Make movement trig vector based rather than 8 direction
+Adding heading to position
+Add collision and range checking
+Add approach until distance, and flee until distance
+Add modifiers that make flee/approach more/less likely
+
+
+Carol 
+108 Cottonwood Circle,
+Salida, CO 81201
