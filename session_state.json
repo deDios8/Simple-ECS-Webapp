@@ -1,11 +1,11 @@
 {
   "mobs": {
     "1": {
-      "name": "player",
+      "name": "player1",
       "type": "player",
       "position": {
-        "x": 499,
-        "y": 231
+        "x": 481,
+        "y": 240
       },
       "appearance": {
         "radius": 30,
@@ -15,14 +15,24 @@
         "border_color": "white",
         "border_thickness": 2,
         "border_opacity": 0.7
+      },
+      "player": {
+        "keymap": {
+          "move": {
+            "up": "w",
+            "down": "s",
+            "left": "a",
+            "right": "d"
+          }
+        }
       }
     },
     "2": {
       "name": "beastA",
       "type": "beast",
       "position": {
-        "x": 683,
-        "y": 102
+        "x": 506,
+        "y": 110
       },
       "appearance": {
         "radius": 30,
@@ -36,19 +46,19 @@
       "behaviors": {
         "behavior_changes": {
           "wander": {
-            "wander": 93,
-            "approach": 2,
-            "flee": 5
+            "wander": 20,
+            "approach": 1,
+            "flee": 1
           },
           "approach": {
-            "approach": 80,
-            "wander": 15,
-            "flee": 5
+            "approach": 9,
+            "wander": 2,
+            "flee": 1
           },
           "flee": {
-            "flee": 85,
-            "wander": 13,
-            "approach": 2
+            "flee": 8,
+            "wander": 2,
+            "approach": 1
           }
         },
         "behavior_specifics": {
@@ -69,8 +79,8 @@
       "name": "beastB",
       "type": "beast",
       "position": {
-        "x": 200,
-        "y": 121
+        "x": 155,
+        "y": 443
       },
       "appearance": {
         "radius": 30,
@@ -84,19 +94,19 @@
       "behaviors": {
         "behavior_changes": {
           "wander": {
-            "wander": 93,
-            "approach": 5,
-            "flee": 2
+            "wander": 9,
+            "approach": 1,
+            "flee": 1
           },
           "approach": {
-            "approach": 80,
-            "wander": 15,
-            "flee": 5
+            "approach": 9,
+            "wander": 2,
+            "flee": 0
           },
           "flee": {
-            "flee": 85,
-            "wander": 13,
-            "approach": 2
+            "flee": 8,
+            "wander": 2,
+            "approach": 1
           }
         },
         "behavior_specifics": {
@@ -109,6 +119,111 @@
           },
           "flee": {
             "speed_change": 1
+          }
+        }
+      }
+    },
+    "4": {
+      "name": "player2",
+      "type": "player",
+      "position": {
+        "x": 160,
+        "y": 441
+      },
+      "appearance": {
+        "radius": 30,
+        "sides": 1,
+        "fill_color": "pink",
+        "fill_opacity": 0.7,
+        "border_color": "white",
+        "border_thickness": 2,
+        "border_opacity": 0.7
+      },
+      "player": {
+        "keymap": {
+          "move": {
+            "up": "i",
+            "down": "k",
+            "left": "j",
+            "right": "l"
+          }
+        }
+      }
+    },
+    "5": {
+      "name": "flea",
+      "type": "skittish",
+      "position": {
+        "x": 451,
+        "y": 216
+      },
+      "appearance": {
+        "radius": 30,
+        "sides": 12,
+        "fill_color": "#009900",
+        "fill_opacity": 0.2,
+        "border_color": "#00FF00",
+        "border_thickness": 2,
+        "border_opacity": 0.2
+      },
+      "behaviors": {
+        "behavior_changes": {
+          "wander": {
+            "wander": 9,
+            "approach": 2,
+            "flee": 1
+          },
+          "approach": {
+            "approach": 5,
+            "wander": 2,
+            "flee": 0
+          },
+          "flee": {
+            "flee": 9,
+            "wander": 2,
+            "approach": 0
+          }
+        },
+        "behavior_specifics": {
+          "wander": {
+            "speed_change": -1,
+            "turning": 2
+          },
+          "approach": {
+            "speed_change": 1
+          },
+          "flee": {
+            "speed_change": 1
+          }
+        }
+      }
+    },
+    "6": {
+      "name": "flea",
+      "type": "passive",
+      "position": {
+        "x": 602,
+        "y": 340
+      },
+      "appearance": {
+        "radius": 15,
+        "sides": 2,
+        "fill_color": "#000000",
+        "fill_opacity": 0.8,
+        "border_color": "#000000",
+        "border_thickness": 2,
+        "border_opacity": 0.2
+      },
+      "behaviors": {
+        "behavior_changes": {
+          "wander": {
+            "wander": 10
+          }
+        },
+        "behavior_specifics": {
+          "wander": {
+            "speed_change": -1,
+            "turning": 2
           }
         }
       }

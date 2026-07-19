@@ -15,21 +15,23 @@ let gameState = null;
 document.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
     
-    if (['w', 'a', 's', 'd'].includes(key)) {  // Only respond to WASD keys
+    // if (['w', 'a', 's', 'd'].includes(key)) {  // Only respond to WASD keys
         currentKeys.add(key);  // Add key to active set
         saveClientRequest(Array.from(currentKeys));  // Send array of active keys
         event.preventDefault(); // Prevent default browser behavior (like scrolling)
     }
-});
+// }
+);
 
 document.addEventListener('keyup', (event) => {
     const key = event.key.toLowerCase();
-    if (['w', 'a', 's', 'd'].includes(key)) {  // Only respond to WASD keys
+    // if (['w', 'a', 's', 'd'].includes(key)) {  // Only respond to WASD keys
         currentKeys.delete(key);  // Remove key from active set
         saveClientRequest(Array.from(currentKeys));  // Send array of active keys
         event.preventDefault(); // Prevent default browser behavior (like scrolling)
     }
-});
+// }
+);
 
 // ============================================
 // JSON FILE COMMUNICATION

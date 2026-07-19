@@ -26,7 +26,7 @@ class Position:
 
 class Velocity:
     """Stores movement speed"""
-    def __init__(self, speed=2, min_speed=1, max_speed=5):
+    def __init__(self, speed=2, min_speed=3, max_speed=5):
         self.speed = speed
         self.min_speed = min_speed
         self.max_speed = max_speed
@@ -46,20 +46,19 @@ class Appearance:
 
 class Player:
     """Marker component to identify the player entity"""
-    def __init__(self, up="w", down="s", left="a", right="d"):
-        self.keymap = {
+    def __init__(self, keymap):
+        self.keymap = keymap or {
             "move": {
-                up: "up",
-                down: "down",
-                left: "left",
-                right: "right"
+                "up": "w",
+                "down": "s",
+                "left": "a",
+                "right": "d"
             },
         }
 
 class Behaviors:
     """Behavior component to determine movement"""
     def __init__(self, behavior_changes=None, behavior_specifics=None):
-        self.current_behavior = "wander"
         ## behavior changes is the relative chance of moving FROM the stated behavior TO the next behavior
         self.behavior_changes = behavior_changes or {
             "wander": {
@@ -90,7 +89,90 @@ class Behaviors:
                 "speed_change": 1,
             }
         }
+        self.current_behavior = list(behavior_specifics.keys())[0]
 
+    @staticmethod
+    def default_behaviors(type):
+        default_behavior_changes = {}
+        default_behavior_specifics = {}
+        match type:
+            case "aggressive":
+                default_behavior_changes = {
+                    "wander": {
+                        "wander": 93,
+                        "approach": 5,
+                        "flee": 2
+                    },
+                    "approach": {
+                        "approach": 80,
+                        "wander": 15,
+                        "flee": 5
+                    },
+                    "flee": {
+                        "flee": 85,
+                        "wander": 13,
+                        "approach": 2
+                    }
+                }
+                default_behavior_specifics = {
+                    "wander": {
+                        "speed_change": -1,
+                        "turning": 2
+                    },
+                    "approach": {
+                        "speed_change": 1
+                    },
+                    "flee": {
+                        "speed_change": 1
+                    }
+                }
+            case "passive":
+                default_behavior_changes = {
+                    "wander": {
+                        "wander": 10,
+                    }
+                }
+                default_behavior_specifics = {
+                    "wander": {
+                        "speed_change": -1,
+                        "turning": 2
+                    }
+                }
+            case "skittish":
+                default_behavior_changes = {
+                    "wander": {
+                        "wander": 9,
+                        "approach": 4,
+                        "flee": 1
+                    },
+                    "approach": {
+                        "approach": 5,
+                        "wander": 3,
+                        "flee": 2
+                    },
+                    "flee": {
+                        "flee": 9,
+                        "wander": 1,
+                        "approach": 0
+                    }
+                }
+                default_behavior_specifics = {
+                    "wander": {
+                        "speed_change": -1,
+                        "turning": 2
+                    },
+                    "approach": {
+                        "speed_change": 1
+                    },
+                    "flee": {
+                        "speed_change": 1
+                    }
+                }
+            case _: 
+                default_behavior_changes = {}
+                default_behavior_specifics = {}
+
+        return default_behavior_changes, default_behavior_specifics
 
 # ============================================
 # PROCESSORS (Logic systems)
@@ -107,9 +189,11 @@ class InputProcessor(esper.Processor):
         for ent, (player, vel) in esper.get_components(Player, Velocity):
             # Build set of active directions from all pressed keys
             active_directions = set()
-            for key in self.current_input:
-                if key in player.keymap.get("move", {}):
-                    active_directions.add(player.keymap["move"][key])
+            move_keymap = player.keymap.get("move", {})
+            for direction, key_mapped in move_keymap.items():
+                for key_pressed in self.current_input:
+                    if key_mapped == key_pressed:
+                        active_directions.add(direction)
             vel.direction = active_directions
 
     @staticmethod
@@ -131,7 +215,10 @@ class BehaviorProcessor(esper.Processor):
             current_behavior = behaviors.current_behavior
             behavior_choices = behaviors.behavior_changes.get(current_behavior, current_behavior)
             behavior_choices_total_chance = sum(behavior_choices.values())
-            choice_chance = random.randrange(1,behavior_choices_total_chance,1)
+            if behavior_choices_total_chance > 1:
+                choice_chance = random.randrange(1,behavior_choices_total_chance,1)
+            else:
+                choice_chance = 1
 
             for behavior_candidate in behavior_choices.keys():
                 candidate_percent = behavior_choices.get(behavior_candidate, 0)
@@ -157,7 +244,11 @@ class BehaviorProcessor(esper.Processor):
                     ]
                     prev_dir_index = dir_possible.index(sorted(mob_vel.direction)) if mob_vel.direction else 0
                     change_dir_index = random.randrange(-current_behavior_specifics["turning"],current_behavior_specifics["turning"],1)
-                    new_dir_index = max(min(prev_dir_index + change_dir_index,7),0)
+                    new_dir_index = prev_dir_index + change_dir_index
+                    if new_dir_index < 0:
+                        new_dir_index += 8
+                    elif new_dir_index > 7:
+                        new_dir_index -= 8
                     mob_vel.direction = dir_possible[new_dir_index].copy()
                 case "approach":
                     self.speed_change(mob_vel, current_behavior_specifics)
@@ -265,14 +356,22 @@ def build_session_esper(session_data):
         mob_data = mobs.get(mob_key)
         mob_pos = mob_data.get('position', {})
         mob_appear = mob_data.get('appearance', {})
+        mob_player = mob_data.get('player', {})
         mob_behave = mob_data.get('behaviors', {})
-        mob_behave_changes = mob_behave.get('behavior_changes', {})
-        mob_behave_specs = mob_behave.get('behavior_specifics', {})
+        if not mob_behave and not mob_player:
+            mob_behave_changes, mob_behave_specs = Behaviors.default_behaviors(mob_data.get("type", {}))
+            mob_behave = {
+                "behaviors": {
+                    "behavior_changes": mob_behave_changes, 
+                    "behavior_specifics": mob_behave_specs} }
+        else:
+            mob_behave_changes = mob_behave.get("behavior_changes", {})
+            mob_behave_specs = mob_behave.get("behavior_specifics", {})
         esper.create_entity(
             Name(mob_data.get('name', f'mob_{mob_key}')),
             Type(mob_data.get('type', 'generic_mob')),
-            Player() if mob_data.get('type').lower() == 'player' else 
-            Behaviors(mob_behave_changes,mob_behave_specs),
+            Player(mob_player.get('keymap',{})) if mob_player else None,
+            Behaviors(mob_behave_changes,mob_behave_specs) if mob_behave else None,
             Position(mob_pos.get('x'), mob_pos.get('y')),
             Velocity(mob_data.get('speed', 5)),
             Appearance(
@@ -311,6 +410,12 @@ def write_state(session_name='session_state'):
         game_state["mobs"][mob]["behaviors"] = {
             "behavior_changes": behaviors.behavior_changes,
             "behavior_specifics": behaviors.behavior_specifics,
+        }
+
+    for mob, player_controls in esper.get_component(Player):
+        game_state["mobs"][mob]["player"] = {
+            "keymap": 
+                player_controls.keymap
         }
 
     with open(f'{session_name}.json', 'w') as file:

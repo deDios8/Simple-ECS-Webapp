@@ -2,7 +2,6 @@ esper==3.0
 
 
 TODO:
-Player.keymap.move swap keys and values for easier session_state.json
 Improve default spawning performance
 Add behaviors to session_state.json objects
 Make movement trig vector based rather than 8 direction
